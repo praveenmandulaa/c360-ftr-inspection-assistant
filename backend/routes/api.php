@@ -8,3 +8,9 @@ Route::get('/auth/me',[AuthController::class,'me'])->middleware(JwtAuthenticate:
 require __DIR__.'/ftr-inspections.php';
 
 require __DIR__ . '/ftr-ai.php';
+
+require __DIR__ . '/ftr-ncr.php';
+
+require __DIR__ . '/ftr-reports.php';
+
+require __DIR__ . '/ftr-phase9.php';

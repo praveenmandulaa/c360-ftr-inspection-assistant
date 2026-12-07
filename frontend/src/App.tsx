@@ -1,122 +1,36 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import AssignmentPages from './AssignmentPages'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+type User={id:number;name:string;employee_id:string;role:string;project_ids:number[]}
+type Item={code:string;description:string;critical:boolean;passed:boolean;missing:boolean}
+type Inspection={id:string;project:string;projectName:string;activity:string;location:string;trade:string;inspector:string;date:string;result:string;triageStatus:string;failedCount:number;remarks?:string;items?:Item[]}
+type Draft={suggestionId:number;valid:boolean;accepted:boolean;result:string;provider:string;engine:string;suggestion:null|{result:string;category:string;severity:string;cited:string[];summary:string;action:string};checks:{code:string;passed:boolean;detail:string}[];trace:{tool:string;ms:number;attempt:number}[];usage:{inputTokens:number;outputTokens:number;ms:number}}
+type Job={jobId:string;status:string;attempts:number;progress:number;week:string;project:string|null;downloadUrl:string|null;error:string|null}
+const labels:Record<string,string>={inspections:'Inspections',reports:'Report jobs',brief:'Assignment brief',api:'API contract',notes:'Build notes',usage:'AI usage'}
+const projects=[['HTL2','Sobha Hartland II'],['ONE','Sobha One'],['SEA','Sobha Seahaven'],['SIN','Sobha Siniya Island'],['ELW','Sobha Elwood']]
+const msg=(e:unknown)=>e instanceof Error?e.message:String(e)
+function Logo(){return <span className="logo"><b>SOBHA</b><i>CONSTRUCTIONS</i></span>}
+function Badge({value}:{value:string}){return <span className={'badge '+(['PASS','done','validated','ncr_raised'].includes(value)?'ok':['FAIL','failed','manual_review'].includes(value)?'bad':'warn')}><span className="dot"/>{value.replaceAll('_',' ')}</span>}
+export default function App(){
+ const [token,setToken]=useState(''),[user,setUser]=useState<User|null>(null),[employee,setEmployee]=useState(''),[password,setPassword]=useState(''),[show,setShow]=useState(false),[theme,setTheme]=useState('light'),[view,setView]=useState('inspections'),[week,setWeek]=useState('2026-W49'),[project,setProject]=useState(''),[page,setPage]=useState(1),[last,setLast]=useState(1),[total,setTotal]=useState(0),[stats,setStats]=useState<{total:number;pass:number;ncr:number;manual:number}|null>(null),[rows,setRows]=useState<Inspection[]>([]),[detail,setDetail]=useState<Inspection|null>(null),[draft,setDraft]=useState<Draft|null>(null),[jobs,setJobs]=useState<Job[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false)
+ const [usage,setUsage]=useState<{calls:number;inputTokens:number;outputTokens:number;latencyMs:number;averageLatencyMs:number;validatorOutcomes:Record<string,number>}|null>(null)
+ const session=useRef(''), keys=useRef(new Map<string,string>()), selection=useRef(0), listRequest=useRef(0), action=useRef(false)
+ function logout(){session.current='';setToken('');setUser(null);setRows([]);setDetail(null);setDraft(null);setJobs([]);keys.current.clear();selection.current++;setError('');setPassword('')}
+ async function api<T>(path:string,init:RequestInit={},auth=token):Promise<T>{const r=await fetch('/api'+path,{...init,headers:{Accept:'application/json','Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{}),...init.headers}});const body=await r.json().catch(()=>null);if(!r.ok){if(r.status===401&&auth&&session.current===auth)logout();throw new Error(body?.message||`HTTP ${r.status}`)}return body as T}
+ async function run(fn:()=>Promise<void>){if(action.current)return;action.current=true;setBusy(true);setError('');try{await fn()}catch(e){setError(msg(e))}finally{action.current=false;setBusy(false)}}
+ function login(e:FormEvent){e.preventDefault();void run(async()=>{const r=await api<{token:string;user:User}>('/auth/login',{method:'POST',body:JSON.stringify({employee_id:employee,password})},'');session.current=r.token;setToken(r.token);setUser(r.user);setPassword('');setView('inspections');setPage(1);})}
+ useEffect(()=>{document.documentElement.dataset.theme=theme},[theme])
+ useEffect(()=>{if(!token)return;const n=++listRequest.current;setLoading(true);setDetail(null);setDraft(null);selection.current++;const q=new URLSearchParams({week,page:String(page),per_page:'20'});if(project)q.set('project',project);void api<{data:Inspection[];meta:{total:number;last_page:number}}>('/ftr/inspections?'+q).then(r=>{if(n===listRequest.current&&session.current===token){setRows(r.data);setTotal(r.meta.total);setLast(r.meta.last_page);const first=r.data[0];if(first){const sel=++selection.current;setDraft(null);void api<Inspection>('/ftr/inspections/'+encodeURIComponent(first.id)).then(d=>{if(sel===selection.current&&session.current===token)setDetail(d)}).catch(e=>{if(sel===selection.current)setError(msg(e))})}else{setDetail(null);setDraft(null)}}}).catch(e=>{if(n===listRequest.current)setError(msg(e))}).finally(()=>{if(n===listRequest.current)setLoading(false)});return()=>{listRequest.current++}},[token,week,project,page])
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+ useEffect(()=>{if(!token||view!=='inspections')return;let cancelled=false;setStats(null);void (async()=>{try{let p=1,end=1,total=0,pass=0,ncr=0,manual=0;do{const q=new URLSearchParams({week,page:String(p),per_page:'100'});if(project)q.set('project',project);const r=await api<{data:Inspection[];meta:{total:number;last_page:number}}>('/ftr/inspections?'+q);if(cancelled)return;end=r.meta.last_page;total=r.meta.total;for(const x of r.data){if(x.result==='PASS')pass++;if(x.triageStatus==='ncr_raised')ncr++;if(x.triageStatus==='manual_review')manual++}p++}while(p<=end);if(!cancelled)setStats({total,pass,ncr,manual})}catch(e){if(!cancelled)setError(msg(e))}})();return()=>{cancelled=true}},[token,view,week,project,detail?.triageStatus])
+ const pending=jobs.filter(j=>['queued','running'].includes(j.status)).map(j=>j.jobId).join(',')
+ useEffect(()=>{if(!token||!pending)return;let stopped=false;let active=false;const tick=async()=>{if(active)return;active=true;try{const updates=await Promise.all(pending.split(',').map(id=>api<Job>('/ftr/reports/'+encodeURIComponent(id))));if(!stopped&&session.current===token)setJobs(old=>old.map(j=>updates.find(x=>x.jobId.toLowerCase()===j.jobId.toLowerCase())||j))}catch(e){if(!stopped)setError(msg(e))}finally{active=false}};const timer=setInterval(()=>void tick(),2500);return()=>{stopped=true;clearInterval(timer)}},[token,pending])
+ async function open(id:string){const n=++selection.current;setDraft(null);setDetail(null);await run(async()=>{const r=await api<Inspection>('/ftr/inspections/'+encodeURIComponent(id));if(n===selection.current&&session.current===token)setDetail(r)})}
+ useEffect(()=>{if(!token||view!=='reports')return;let stop=false;void (async()=>{try{const r=await api<{data:Job[]}>('/ftr/reports?per_page=100');if(!stop&&session.current===token)setJobs(r.data)}catch(e){if(!stop)setError(msg(e))}})();return()=>{stop=true}},[token,view])
+ useEffect(()=>{if(!token||view!=='usage')return;let stop=false;setUsage(null);void api<NonNullable<typeof usage>>('/ftr/ai-usage?week='+encodeURIComponent(week)).then(r=>{if(!stop)setUsage(r)}).catch(e=>{if(!stop)setError(msg(e))});return()=>{stop=true}},[token,view,week])
+ function mergeJob(j:Job){if(session.current!==token)return;setJobs(old=>[j,...old.filter(x=>x.jobId.toLowerCase()!==j.jobId.toLowerCase())])}
+ function generate(twice=false){void run(async()=>{const scope=project||'all', k=week+':'+scope;let key=keys.current.get(k);if(!key){key=crypto.randomUUID();keys.current.set(k,key)}const request=()=>api<Job>('/ftr/reports',{method:'POST',headers:{'Idempotency-Key':key!},body:JSON.stringify({week,project:scope})});const results=await Promise.all(twice?[request(),request()]:[request()]);results.forEach(mergeJob);if(twice){const [first,second]=results;if(!first||!second||first.jobId.toLowerCase()!==second.jobId.toLowerCase())throw new Error('Idempotency mismatch')}keys.current.delete(k)})}
+ const filters=<div className="row"><label className="field-inline">Project <select className="input" value={project} onChange={e=>{setProject(e.target.value);setPage(1);setDetail(null);setDraft(null);selection.current++}}><option value="">All projects</option>{projects.map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label><label className="field-inline">Week <input className="input" type="week" value={week} onChange={e=>{if(e.target.value){setWeek(e.target.value);setPage(1);setDetail(null);setDraft(null);selection.current++}}}/></label></div>
+ if(!user)return <div className="login"><div className="slides hero"><svg viewBox="0 0 900 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="900" height="700" fill="#343b43"/>{Array.from({length:13},(_,i)=><g key={i}><rect x={i*75} y={170+(i*97)%280} width="64" height="550" fill={i%2?'#20282f':'#4e5357'}/>{Array.from({length:12},(_,j)=><rect key={j} x={i*75+12} y={190+(i*97)%280+j*32} width="40" height="9" fill="#bda36a" opacity={.45}/>)}</g>)}</svg><div className="slide-copy"><Logo/><h1>Quality built into every detail.</h1><p>First Time Right. Site inspections, defect triage and weekly quality reporting.</p></div></div><div className="signin"><form className="signin-card" onSubmit={login}><Logo/><div className="app-name">C360 · FTR Inspection Assistant</div><h1>Welcome back</h1><p className="muted">Sign in with your employee credentials.</p><label className="field"><span>Employee ID</span><input className="input" autoComplete="username" required value={employee} onChange={e=>setEmployee(e.target.value)}/></label><label className="field"><span>Password</span><div className="pw"><input className="input" type={show?'text':'password'} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" onClick={()=>setShow(!show)} aria-label="Toggle password">{show?'Hide':'Show'}</button></div></label>{error&&<div role="alert" className="alert">{error}</div>}<button className="btn btn-primary btn-block" style={{marginTop:20}} disabled={busy}>{busy?'Signing in…':'Sign in'}</button><div className="or">or</div><button type="button" className="btn btn-outline btn-block" onClick={()=>setError('Microsoft sign-in is not configured in this assignment.')}>Sign in with Microsoft</button><p className="small muted">Demo accounts: QC001 / QA001 · password demo123</p></form></div></div>
+ return <div className="shell"><aside className="side"><div className="brand"><Logo/><span className="app-name">FTR Inspection Assistant</span></div><div className="nav-label">Quality</div><nav className="nav">{['inspections','reports','usage'].map(v=><button key={v} className={view===v?'active':''} onClick={()=>{setView(v);setError('')}}>{v==='inspections'?'▤  Inspections':v==='reports'?'▧  Report jobs':'◷  AI usage'}</button>)}</nav><div className="nav-label">Assignment</div><nav className="nav">{['brief','api','notes'].map((v,i)=><button key={v} className={view===v?'active':''} onClick={()=>{setView(v);setError('')}}>{['▤','♧','⚒'][i]} {labels[v]}</button>)}</nav><div className="who"><strong>{user.name}</strong>{user.role.replaceAll('_',' ')}<br/><button onClick={logout}>Sign out</button></div></aside><main className="main"><header className="top"><span className="crumb">C360 FTR / <b>{labels[view]}</b></span><div className="row"><span className="prepared">Take-home assignment, prepared for Praveen Kumar Mandula</span><button className="btn btn-outline btn-sm" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?'Dark':'Light'} mode</button><button className="btn btn-ghost btn-sm" onClick={logout}>Sign out</button></div></header><div className="view">{error&&<div className="alert" role="alert">{error} <button className="btn btn-sm" onClick={()=>setError('')}>Dismiss</button></div>}{view==='usage'?<><h1>AI usage</h1><p>Calls made during the selected UTC week, across authorized projects.</p><input className="input" type="week" value={week} onChange={e=>{if(e.target.value)setWeek(e.target.value)}}/>{usage&&<><div className="inspection-stats">{[[usage.calls,'Calls'],[usage.inputTokens,'Input tokens'],[usage.outputTokens,'Output tokens'],[usage.averageLatencyMs,'Average latency (ms)']].map(([v,l])=><div key={l}><strong>{v}</strong><span>{l}</span></div>)}</div><section className="card pad"><h2>Validator outcomes</h2>{Object.entries(usage.validatorOutcomes).map(([k,v])=><p key={k}>{k}: {v}</p>)}</section></>}</>:view==='brief'||view==='api'||view==='notes'?<AssignmentPages page={view}/>:view==='inspections'?<><div className="page-head"><div><h1>Inspections</h1><p>Site inspections across Sobha projects. The assistant drafts a defect record from the checklist and remarks; a QC engineer accepts it before an NCR is raised.</p></div></div><div className="inspection-stats">{[[stats?.total,'Inspections this week'],[stats? (stats.total?Math.round(100*stats.pass/stats.total)+'%':'—'):null,'First time right'],[stats?.ncr,'NCRs raised'],[stats?.manual,'Suggestions sent to manual review']].map(([v,l])=><div key={l}><strong>{v??'…'}</strong><span>{l}</span></div>)}</div><div className="inspection-layout"><div className="card pad">{filters}<p className="muted small">{loading?'Loading…':`${total} inspections · page ${page} of ${last}`}</p><div className="table-scroll"><table className="t"><thead><tr>{['Inspection','Project','Activity','Result','Assistant'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className={detail?.id===r.id?'selected-inspection':''}><td><button className="btn btn-outline btn-sm" disabled={busy} onClick={()=>void open(r.id)}>{r.id}</button><div className="muted small">{r.date}</div></td><td>{r.projectName}</td><td>{r.activity}<div className="muted small">{r.location}</div></td><td><Badge value={r.result}/></td><td><Badge value={detail?.id===r.id?detail.triageStatus:r.triageStatus}/></td></tr>)}</tbody></table></div><div className="row"><button className="btn btn-outline btn-sm" disabled={page<=1||loading} onClick={()=>setPage(page-1)}>Previous</button><button className="btn btn-outline btn-sm" disabled={page>=last||loading} onClick={()=>setPage(page+1)}>Next</button></div></div>{detail&&<div className="inspection-detail"><section className="card pad"><h2>{detail.id}</h2><p>{detail.projectName} · {detail.activity} · {detail.location}</p><Badge value={detail.result}/><p className="small muted">{detail.inspector} · {detail.trade}</p><h3>Checklist</h3>{detail.items?.map(i=><div className="checkline" key={i.code}><span className={i.passed?'good':'badtext'}>{i.passed?'✓':'✕'} {i.code}</span> {i.description} {i.critical&&<span className="small muted"> · Critical</span>}</div>)}<h3 style={{marginTop:16}}>Site remarks</h3><p style={{whiteSpace:'pre-wrap'}}>{detail.remarks}</p></section><section className="card pad"><h2>AI triage</h2><p className="muted">Draft only. The checklist result cannot be overridden.</p><button className="btn btn-primary" disabled={busy||detail.triageStatus==='ncr_raised'} onClick={()=>void run(async()=>{const r=await api<Draft>('/ftr/inspections/'+detail.id+'/triage',{method:'POST'});if(session.current===token){setDraft(r);setDetail({...detail,triageStatus:r.valid?'validated':'manual_review'})}})}>{busy?'Working…':'Run AI triage'}</button>{draft&&<><p><Badge value={draft.valid?'validated':'manual_review'}/> <span className="small muted">Provider: {draft.provider||'unavailable'}</span></p>{draft.suggestion&&<div className="note"><b>{draft.valid?'Validated draft':'Rejected draft — do not use'}</b><p>{draft.suggestion.category} · {draft.suggestion.severity} · {draft.suggestion.result}</p><p>{draft.suggestion.summary}</p><p>{draft.suggestion.action}</p><p>Citations: {draft.suggestion.cited.join(', ')}</p></div>}<h3>Validator</h3>{draft.checks.map(c=><div className="checkline" key={c.code}><b className={c.passed?'good':'badtext'}>{c.passed?'✓':'✕'} {c.code}</b><div className="small muted">{c.detail}</div></div>)}<details><summary>Tool trace and usage</summary>{draft.trace.map((t,i)=><div key={i}>{t.tool} · {t.ms} ms · attempt {t.attempt}</div>)}<p>{draft.usage.inputTokens} input / {draft.usage.outputTokens} output tokens</p></details>{!draft.valid&&<p className="note">Manual review required. No NCR can be created from this draft.</p>}<button className="btn btn-primary" disabled={busy||!draft.valid||draft.accepted||detail.result!=='FAIL'||user.role!=='qc_engineer'||detail.triageStatus==='ncr_raised'} onClick={()=>{if(confirm('Accept this validated suggestion and raise an NCR?'))void run(async()=>{await api('/ftr/inspections/'+detail.id+'/ncr',{method:'POST',body:JSON.stringify({suggestionId:draft.suggestionId})});if(session.current===token){setDraft({...draft,accepted:true});setDetail({...detail,triageStatus:'ncr_raised'})}})}}>{draft.accepted?'NCR raised':'Accept and raise NCR'}</button></>}</section></div>}</div></>:<><div className="page-head"><div><h1>Report jobs</h1><p>Weekly FTR reports are generated on a queue worker.</p></div></div><div className="card pad"><div className="row">{filters}<button className="btn btn-outline" disabled={busy} onClick={()=>generate(true)}>Simulate double-click</button><button className="btn btn-primary" disabled={busy} onClick={()=>generate()}>Generate PDF report</button></div><p className="small muted">Latest 100 authorized report jobs from SQL Server. Each successful generation starts a new request key.</p></div><div className="card pad table-scroll" style={{marginTop:20}}>{jobs.length===0?<p>No report jobs yet.</p>:<table className="t"><thead><tr>{['Job','Report','Status','Attempts','Progress','Actions'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{jobs.map(j=><tr key={j.jobId}><td className="break">{j.jobId}</td><td>{j.project||'All projects'} · {j.week}</td><td><Badge value={j.status}/>{j.error&&<p className="small badtext">{j.error}</p>}</td><td>{j.attempts}</td><td><progress className="progress" max={100} value={j.progress}/>{j.progress}%</td><td><div className="row">{j.status==='done'&&<button className="btn btn-outline btn-sm" disabled={busy} onClick={()=>void run(async()=>{const r=await api<Job>('/ftr/reports/'+j.jobId);mergeJob(r);if(!r.downloadUrl)throw new Error('Download unavailable');const url=new URL(r.downloadUrl);if(!['http:','https:'].includes(url.protocol))throw new Error('Invalid download URL');window.location.assign(url.href)})}>PDF</button>}{j.status==='failed'&&user.role==='qa_manager'&&<button className="btn btn-outline btn-sm" disabled={busy} onClick={()=>void run(async()=>mergeJob(await api<Job>('/ftr/reports/'+j.jobId+'/retry',{method:'POST'})))}>Retry</button>}<button className="btn btn-ghost btn-sm" disabled={busy} onClick={()=>void run(async()=>mergeJob(await api<Job>('/ftr/reports/'+j.jobId)))}>Refresh</button></div></td></tr>)}</tbody></table>}</div></>}</div></main></div>
 }
-
-export default App

@@ -1,0 +1,4 @@
+services:
+  azurite:
+    env_file:
+      - .env.phase7

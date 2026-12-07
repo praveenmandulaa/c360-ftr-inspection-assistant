@@ -32,7 +32,7 @@ def run(ctx, provider, model):
     for attempt in range(1,3):
         prompt=json.dumps({'id':ctx.inspection['id'],'activity':ctx.inspection['activity'],'retry':attempt>1},sort_keys=True)
         digest=hashlib.sha256((SYSTEM+prompt+json.dumps(ctx.model_dump(),sort_keys=True)).encode()).hexdigest()
-        inp=out=0; t=time.monotonic(); status='unavailable'; seen=set()
+        inp=out=0; actual=[]; t=time.monotonic(); status='unavailable'; seen=set()
         def invoke(name,args):
             ts=time.monotonic(); value=tool(ctx,name,args); seen.add(name); trace.append({'tool':name,'ms':round((time.monotonic()-ts)*1000),'attempt':attempt}); return value
         try:
@@ -44,7 +44,14 @@ def run(ctx, provider, model):
                 client=Anthropic(api_key=os.environ['ANTHROPIC_API_KEY'],timeout=20,max_retries=0)
                 messages=[{'role':'user','content':prompt}]
                 for _ in range(5):
-                    r=client.messages.create(model=model,max_tokens=1200,system=SYSTEM,tools=TOOLS,messages=messages)
+                    call_start=time.monotonic()
+                    call_hash=hashlib.sha256(json.dumps([SYSTEM,TOOLS,messages],sort_keys=True).encode()).hexdigest()
+                    try:
+                        r=client.messages.create(model=model,max_tokens=1200,system=SYSTEM,tools=TOOLS,messages=messages)
+                    except Exception:
+                        actual.append({'model':model,'prompt_hash':call_hash,'input_tokens':0,'output_tokens':0,'latency_ms':round((time.monotonic()-call_start)*1000),'status':'unavailable'})
+                        raise
+                    actual.append({'model':r.model,'prompt_hash':call_hash,'input_tokens':r.usage.input_tokens,'output_tokens':r.usage.output_tokens,'latency_ms':round((time.monotonic()-call_start)*1000),'status':'tool_turn'})
                     inp+=r.usage.input_tokens; out+=r.usage.output_tokens
                     blocks=[b.model_dump(exclude_none=True) for b in r.content]
                     uses=[b for b in r.content if b.type=='tool_use']
@@ -61,7 +68,10 @@ def run(ctx, provider, model):
             try: draft=Draft.model_validate_json(raw).model_dump(); status='parsed'
             except ValidationError: status='unparseable'
         except Exception: status='unavailable'
-        calls.append({'model':model,'prompt_hash':digest,'input_tokens':inp,'output_tokens':out,'latency_ms':round((time.monotonic()-t)*1000),'status':status})
+        if actual:
+            actual[-1]['status']=status; calls.extend(actual)
+        else:
+            calls.append({'model':model,'prompt_hash':digest,'input_tokens':inp,'output_tokens':out,'latency_ms':round((time.monotonic()-t)*1000),'status':status})
         if status!='unparseable': break
     return {'provider':provider,'suggestion':draft,'trace':trace,'calls':calls,'usage':{'inputTokens':sum(c['input_tokens'] for c in calls),'outputTokens':sum(c['output_tokens'] for c in calls),'ms':round((time.monotonic()-start)*1000)},'status':calls[-1]['status']}
 @app.get('/health')
