@@ -4,3 +4,5 @@ use App\Http\Controllers\AuthController;
 use App\Http\Middleware\JwtAuthenticate;
 Route::post('/auth/login',[AuthController::class,'login'])->middleware('throttle:5,1');
 Route::get('/auth/me',[AuthController::class,'me'])->middleware(JwtAuthenticate::class);
+
+require __DIR__.'/ftr-inspections.php';
