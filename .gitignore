@@ -1,0 +1,33 @@
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# PHP
+**/vendor/
+
+# Node.js
+**/node_modules/
+**/dist/
+
+# Python
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+*.pyc
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Testing
+**/coverage/
+.phpunit.result.cache
+
+# OS
+.DS_Store
+Thumbs.db
