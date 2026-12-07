@@ -6,3 +6,5 @@ Route::post('/auth/login',[AuthController::class,'login'])->middleware('throttle
 Route::get('/auth/me',[AuthController::class,'me'])->middleware(JwtAuthenticate::class);
 
 require __DIR__.'/ftr-inspections.php';
+
+require __DIR__ . '/ftr-ai.php';
