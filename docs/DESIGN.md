@@ -1,18 +1,18 @@
 # Technical design note
-Laravel is the trust boundary: JWT identifies users, project membership scopes reads and report jobs, SQL derives PASS/FAIL, and PHP checks schema, taxonomy, citations, failed item coverage, severity floor, checklist result and remarks screening. FastAPI only drafts, using three scoped read-only tools. Human acceptance is required for NCR creation; unique constraints prevent duplicates. Malformed JSON gets one retry; invalid drafts go to manual review. AI calls record model, prompt hash, token counts, latency and outcome. Weekly usage uses execution time (UTC), not inspection week.
+Praveen Kumar Mandula | C360 FTR | December 2026
 
-```mermaid
-flowchart LR
- B[Browser] --> N[Nginx React]
- N --> L[Laravel Apache]
- L --> S[(SQL Server)]
- L --> A[FastAPI]
- A --> C[Claude or mock]
- L --> R[(Redis)]
- R --> W[Queue worker]
- W --> S
- W --> Z[(Azurite)]
- B -->|Signed read URL| Z
-```
+## 1. Authority and data model
+Laravel is the trust boundary. SQL Server stores projects, project membership, checklist templates/items, inspections and answers, taxonomy, AI suggestions/checks, NCRs, report jobs, execution logs and audit events. `InspectionReader` derives PASS in SQL only when a nonempty template has every required item passed and no foreign-template answers; otherwise FAIL. Missing answers fail closed. Neither remarks nor model output can modify this result. JWT authentication and project membership restrict reads and writes; QA report retry and QC NCR acceptance have separate role checks.
 
-Report requests are scoped by user and idempotency key; Redis lock serializes creation and SQL unique constraint is the final duplicate guard. Worker retries failures and QA can retry authorized failed jobs. PDF pages are written to temporary disk and rows are chunked; PDF offset metadata still grows with page count, so memory is not strictly constant. Benchmark pending. Report history scans candidate rows; normalize report scope for larger deployments. SQL and Redis are separate systems; dispatch is not atomic with SQL commit. Production outbox recommended. Microsoft login is a stub. Local storage endpoints use HTTP and demo secrets generated per install.
+## 2. AI and human acceptance
+Laravel sends authorized inspection context to FastAPI over an internal-key-protected interface. The Claude adapter exposes three read-only tools: `get_inspection`, `get_checklist_template`, `get_defect_taxonomy`. Remarks are untrusted data. A draft contains exactly result, category, severity, cited, summary and action. Malformed JSON gets one retry; invalid output is routed to manual review. PHP independently validates SCHEMA_VALID, CATEGORY_IN_TAXONOMY, CITATIONS_EXIST, FAILED_ITEMS_COVERED, SEVERITY_FLOOR, RESULT_FROM_CHECKLIST and REMARKS_SCREENED. Critical failed items require at least Major severity; other failures require Minor. Screening is heuristic and warning-only, not a complete injection detector. Invalid schema short-circuits subsequent checks. Empty citations cannot cover failed items. Rejected well-formed drafts may be retained for review; malformed content is not stored as a usable suggestion.
+
+QC acceptance is transactional: lock inspection, authorize project, reject duplicate NCR, require latest valid suggestion, revalidate against current checklist and require FAIL. Audit events record triage and acceptance. Execution logs track model, prompt hash, tokens, latency and outcome; usage aggregates UTC execution week. Mock provider intentionally returns deterministic adversarial fixtures; live Claude remains unverified.
+
+## 3. Reports and failure handling
+POST reports requires an idempotency key. Redis-backed Laravel lock serializes creation by user/key; SQL unique constraint is the final duplicate guard. Request hash prevents reuse with different parameters. A saved project scope is checked on reads and worker execution. New requests return 202; identical requests return 200. SQL creation and Redis dispatch are not atomic; a transactional outbox and reconciliation are recommended for production.
+
+Worker uses a per-job Redis lock, three attempts, 120-second timeout, 180-second queue retry-after and backoff 10/30/90 seconds. It updates progress, writes PDF to temporary disk, uploads via stream to Azurite and marks done only after upload. Failed attempts are retried; exhausted jobs are marked failed; authorized QA can requeue. Forced process termination and lock-expiry edge cases have not been stress-tested.
+
+## 4. Scaling and operational trade-offs
+Reports read 100 inspections per batch, eager-load related records and write pages incrementally. PDF offset metadata still grows with page count; memory is not strictly constant. The measured synthetic benchmark of 5,000 inspections across 40 projects completed in 6.68 s observed API time, 3.068 s worker time, 34 MiB PHP peak allocator memory. This is local single-job evidence, not a production SLA. Scale workers horizontally with queue depth monitoring; normalize report scope and move history filtering into SQL; use managed SQL/Redis/blob, durable outbox, resource limits, TLS, secret management and least-privilege credentials. Add crash recovery, concurrent load, real Claude evaluation and observability before production. Local Kubernetes example is not a deployed stack. See PERFORMANCE.md and ACCEPTANCE.md.
