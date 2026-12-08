@@ -1,0 +1,57 @@
+# Optional illustrative stateless API deployment. Requires built/pushed image,
+# c360-runtime Secret with all Compose backend environment variables,
+# external SQL/Redis/Azurite/AI services and a completed migration/seed Job.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: c360-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: c360-api}
+  template:
+    metadata:
+      labels: {app: c360-api}
+    spec:
+      containers:
+      - name: api
+        image: c360-final-php:local
+        envFrom:
+        - secretRef: {name: c360-runtime}
+        ports:
+        - containerPort: 80
+        readinessProbe:
+          tcpSocket: {port: 80}
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: c360-api
+spec:
+  selector: {app: c360-api}
+  ports:
+  - port: 80
+    targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: c360-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: c360-worker}
+  template:
+    metadata:
+      labels: {app: c360-worker}
+    spec:
+      terminationGracePeriodSeconds: 150
+      containers:
+      - name: worker
+        image: c360-final-php:local
+        command: [php, artisan, 'queue:work', redis, '--tries=3', '--timeout=120']
+        envFrom:
+        - secretRef: {name: c360-runtime}

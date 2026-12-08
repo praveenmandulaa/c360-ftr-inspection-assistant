@@ -1,0 +1,81 @@
+name: c360-final
+x-backend: &backend
+  image: c360-final-php:local
+  build: ./backend
+  environment:
+    APP_ENV: local
+    APP_DEBUG: 'false'
+    APP_KEY: ${APP_KEY:?required}
+    APP_URL: http://localhost:8080
+    DB_CONNECTION: sqlsrv
+    DB_HOST: sqlserver
+    DB_PORT: 1433
+    DB_DATABASE: c360_ftr
+    DB_USERNAME: sa
+    DB_PASSWORD: ${DB_PASSWORD:?required}
+    DB_ENCRYPT: 'yes'
+    DB_TRUST_SERVER_CERTIFICATE: 'true'
+    JWT_SECRET: ${JWT_SECRET:?required}
+    AI_SERVICE_URL: http://ai:8001
+    AI_INTERNAL_KEY: ${AI_INTERNAL_KEY:?required}
+    CACHE_STORE: redis
+    SESSION_DRIVER: array
+    QUEUE_CONNECTION: redis
+    REDIS_CLIENT: predis
+    REDIS_HOST: redis
+    REDIS_QUEUE_RETRY_AFTER: 180
+    REPORT_BLOB_ACCOUNT: c360reports
+    REPORT_BLOB_KEY: ${REPORT_BLOB_KEY:?required}
+    REPORT_BLOB_ENDPOINT: http://azurite:10000/c360reports
+    REPORT_BLOB_PUBLIC_ENDPOINT: http://localhost:10010/c360reports
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: 'Y'
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?required}
+      MSSQL_MEMORY_LIMIT_MB: 2048
+    volumes: [sql:/var/opt/mssql]
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --appendonly, 'yes']
+    volumes: [redis:/data]
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    command: [azurite-blob, --blobHost, 0.0.0.0, --disableProductStyleUrl]
+    environment:
+      AZURITE_ACCOUNTS: c360reports:${REPORT_BLOB_KEY:?required}
+    ports: ['127.0.0.1:10010:10000']
+    volumes: [blob:/data]
+  ai:
+    build: ./ai-service
+    environment:
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_INTERNAL_KEY: ${AI_INTERNAL_KEY:?required}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-}
+  init:
+    <<: *backend
+    command: [php, docker-init.php]
+    depends_on: [sqlserver, redis]
+  api:
+    <<: *backend
+    depends_on:
+      init: {condition: service_completed_successfully}
+      ai: {condition: service_started}
+      azurite: {condition: service_started}
+  worker:
+    <<: *backend
+    command: [php, artisan, 'queue:work', redis, '--queue=default', '--tries=3', '--timeout=120', '-v']
+    depends_on:
+      init: {condition: service_completed_successfully}
+      azurite: {condition: service_started}
+  frontend:
+    build: ./frontend
+    ports: ['127.0.0.1:8080:80']
+    depends_on: [api]
+volumes:
+  sql:
+  redis:
+  blob:

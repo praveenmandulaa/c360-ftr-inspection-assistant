@@ -1,0 +1,2 @@
+# AI assistance disclosure (candidate review required)
+ChatGPT assisted with architecture, code scaffolding, incremental implementation packages, tests, debugging, UI adaptation and deployment documentation. The candidate installed and exercised the application locally, supplied logs and screenshots, and applied fixes. The candidate should review all generated code and verify this statement before submission. Mock provider tests are not evidence of live Claude execution. Do not claim independent authorship or unperformed tests.

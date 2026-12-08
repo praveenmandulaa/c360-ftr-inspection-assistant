@@ -33,3 +33,8 @@
 Thumbs.db
 
 .env.phase7
+
+.env.final
+!.env.final.example
+.env.phase7
+
