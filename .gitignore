@@ -1,40 +1,50 @@
 
-# Environment and secrets
+# Environment files and secrets
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
+!.env.*.example
+!**/.env.example
+!**/.env.*.example
 
-# PHP
+# PHP dependencies
 **/vendor/
 
-# Node.js
+# Node dependencies and build output
 **/node_modules/
 **/dist/
 
-# Python
+# Python virtual environments and cache
 **/.venv/
+**/venv/
 **/__pycache__/
 **/.pytest_cache/
 *.pyc
 
-# IDE
-.vscode/
-.idea/
+# Laravel runtime files
+/backend/storage/logs/*.log
+/backend/storage/framework/cache/data/*
+/backend/storage/framework/sessions/*
+/backend/storage/framework/views/*.php
+/backend/bootstrap/cache/*.php
 
-# Logs
+# Temporary files and backups
+phase*-backup-*/
+*.bak
+*.tmp
 *.log
+*.zip
 
-# Testing
-**/coverage/
-.phpunit.result.cache
-
-# OS
+# IDE and OS files
+.idea/
+.vscode/
 .DS_Store
 Thumbs.db
 
-.env.phase7
-
-.env.final
-!.env.final.example
-.env.phase7
-
+# Private credentials
+*.pem
+*.key
+*.pfx
+*.p12
